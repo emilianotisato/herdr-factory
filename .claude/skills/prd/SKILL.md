@@ -39,7 +39,7 @@ factory docs new <slug> --title "Title"
 
 Allocates the next number (safely, even against another agent in a parallel worktree), writes `state.toml` with `status = "draft"`, and scaffolds `prd.md` with its frontmatter: `number`, `slug`, `title`, `type`, `created`, `author`, `summary`. The frontmatter never carries a status; `state.toml` does, through `factory docs set`.
 
-Slug = short kebab-case, what a human would call it (`admin-console`, `rule-engine-proactive`). Numbers are identity, never reused, and never imply priority. **FR ids are feature-scoped**: `FR-1`, `FR-2`, … within this PRD; across features the reference is `PRD-NNN FR-n`. A cut FR keeps its number and its section, titled `FR-n — RETIRED (date)`.
+Slug = short kebab-case, what a human would call it (`admin-console`, `rule-engine-proactive`). Numbers are identity, never reused, and never imply priority. **FR ids are feature-scoped**: `FR-1`, `FR-2`, … within this PRD; across features the reference is `PRD-NNN FR-n`. A cut FR keeps its number and its section, titled `FR-n — RETIRED (date)`. Every date you fill, here, in the index line and in the scaffold's `Accepted _(date)_`, is the UTC date, `date -u +%F`, the clock the `factory` binary stamps with.
 
 `docs new` also prints whether the project declares a **verify gate**. No gate does not block a PRD — this is the what/why — but it blocks slicing, so carry the fact into §QA plan and the §8 hand-off.
 
@@ -49,7 +49,7 @@ If the idea already sits in `docs/ideas/`, it graduates: claim the number with `
 
 **Do not draft until you have enough.** Expect **more than one round** — two interview rounds plus a review pass is the norm, not a sign something went wrong.
 
-**Use the AskUserQuestion tool as the default way to ask.** Not a fallback for tidy questions — the primary interview mechanism. Every decision fork, every "which of these shapes", every scope boundary goes through it with 2-4 concrete options, each labelled with what it costs. Put your recommendation first and mark it *(Recommended)*.
+**Ask with your harness's structured choice prompt as the default way to ask** (a multiple-choice question tool where it has one; a numbered list of options otherwise). Not a fallback for tidy questions — the primary interview mechanism. Every decision fork, every "which of these shapes", every scope boundary goes through it with 2-4 concrete options, each labelled with what it costs. Put your recommendation first and mark it *(Recommended)*.
 
 Fall back to plain prose questions only when the answer genuinely cannot be enumerated — an unbounded "what triggered this?", or a follow-up on something they just said. Batch 2-3 at a time; never interrogate one line at a time.
 
@@ -61,7 +61,7 @@ Cover, in roughly this order:
 - **What is explicitly out.** Non-goals prevent the scope creep that kills the slice plan. Every extra left out at the gate below lands here too, so the slicer and the builder know it was decided, not forgotten.
 - **Constraints.** Migrations? Contract breaks? Performance targets with a number and a load? Security or data-retention consequences?
 - **Sequencing.** What else on the board touches the same files? Whichever ships second eats the merge — say who goes first and why.
-- **Acceptance.** Per FR, a criterion someone could check. "p95 tab switch < 300ms at 50 rules" beats "feels fast".
+- **Acceptance.** Per FR, a criterion someone could check. "p95 tab switch < 300ms at 50 rules" beats "feels fast". Any FR that loosens a guard (a hook, a deny rule, a validator) carries the acceptance line: everything the old guard denied that this FR does not mean to allow stays denied, proven by replaying a regression corpus.
 - **Proof.** How the agent will prove each FR on the **real surface** — the user path, not the test suite. Interview the repo first (§3 finds the surface, any harness, the seeders, the gate), then ask **one** question with your proposed plan as option 1: reuse the existing harness / build one in this feature as a harness slice via `/harness`, first in the order, cost stated / gate-only because nothing user-visible changes / human-only, with the justification. The only other question is which FRs need a human eye — feel, copy, mobile.
 - **Who builds it.** When a `factory` run will build it, every FR has to be buildable with nobody in the room. An FR that needs a human mid-run ("the owner approves each…") contradicts the run, and the first builder blocks on it (factory's first run did exactly that). Say which FRs are decided by the run's autonomy rules and which the owner reviews afterwards.
 
@@ -96,9 +96,9 @@ Collect it all in a **Verification notes** section at the end of the PRD, dated,
 
 ## 4. Adversarial pass — hand the draft to something that did not write it
 
-**Do not review your own draft.** An author defends its own reasoning; that is why this step used to find so little. The pass is delegated to a reviewer with **fresh eyes and no inherited context**, using the `second opinion` role in [_shared/models.md](../_shared/models.md): run `factory review second --doc docs/features/{NNN}-{slug}/prd.md --prompt "<the instruction in the next paragraph>"`, cross-vendor and unconditional. Exit 2 is unreviewed: give the same instruction to a fresh agent on the judgment model instead, and say so. Never a `fork`: a fork inherits the reasoning you are asking it to attack.
+**Do not review your own draft.** An author defends its own reasoning; that is why this step used to find so little. The pass is delegated to a reviewer with **fresh eyes and no inherited context**, using the `second opinion` role in [_shared/models.md](../_shared/models.md): run `factory review second --doc docs/features/{NNN}-{slug}/prd.md --prompt "<the instruction in the next paragraph>"`, its provider set by `[review]` (`factory setup review`). Exit 2 with `disabled:` means the owner opted out: say the second opinion was disabled and skip the fallback. Exit 2 with `unreviewed:` means it could not run: give the same instruction to a fresh local subagent on the judgment model instead, and say so. Never a `fork`: a fork inherits the reasoning you are asking it to attack.
 
-Give it the draft, the `file:line` claims, and one instruction: **find what cannot be true.** Not style, not scope, not whether the feature is a good idea, and not more failure scenarios the draft could also handle. Claims about the code that recon got wrong, decisions that contradict each other, acceptance criteria nothing could actually check, an FR that two sections define differently, an FR a `factory` run could not build without a human — and, **for every acceptance criterion, the surface that would show it moving**: a criterion with no observable surface passes every review and breaks at slicing (arca PRD-015 FR-40 reached the slicer before anyone noticed that nothing an integrator could see moved with a tenant clock).
+Give it the draft, the `file:line` claims, and one instruction: **find what cannot be true.** Not style, not scope, not whether the feature is a good idea, and not more failure scenarios the draft could also handle. Claims about the code that recon got wrong, decisions that contradict each other, acceptance criteria nothing could actually check, an FR that two sections define differently, an FR a `factory` run could not build without a human — and, **for every acceptance criterion, the surface that would show it moving**: a criterion with no observable surface passes every review and breaks at slicing (arca PRD-015 FR-40 reached the slicer before anyone noticed that nothing an integrator could see moved with a tenant clock). Also verify external platform behavior any FR relies on — CI trigger rules, webhook or API guarantees, not only repo `file:line` claims.
 
 Then judge what comes back yourself. A reviewer without the interview in its context will flag things the owner already settled — that is re-litigation, not a finding, and it gets a one-line rebuttal rather than a change. **A scenario the draft does not handle is not a finding either**, unless the reviewer shows it has happened or that today's code makes it happen. A what-if gets the same one-line rebuttal; if it seems worth the owner's time, it goes through the extras gate in §2, "Leave it out" first. **You own the draft; the reviewer only owns the challenge.**
 
@@ -116,7 +116,7 @@ The wrong version having been confidently argued is information for the next rea
 
 Extras pass the gate one at a time, each looking reasonable on its own; together they are where a PRD doubles. So once the adversarial pass is judged, **list every mechanism in the draft that no Why-now pain asks for**: each extra, each figure or counter, each recovery or release path, each place a mechanism is applied beyond where its evidence came from. Give each one line: the scenario it handles, its evidence or "none", and a rough size.
 
-Then ask **one multi-select AskUserQuestion: "keep which?"** Everything unticked is cut: its FR section stays, titled `RETIRED`, and it becomes a `Not handled:` line in §Non-goals. Nothing to list → skip the question and say so in the report; that is the result a good interview produces. The tool takes 2-4 options per question and up to four questions per call, so past four items split them by FR, one question each; a lone item is a keep/cut pair.
+Then ask **one multi-select structured question: "keep which?"** Everything unticked is cut: its FR section stays, titled `RETIRED`, and it becomes a `Not handled:` line in §Non-goals. Nothing to list → skip the question and say so in the report; that is the result a good interview produces. Keep it to 2-4 options per question and at most four questions per round, so past four items split them by FR, one question each; a lone item is a keep/cut pair.
 
 ## 6. Write it
 
@@ -162,12 +162,12 @@ End with one recommendation:
 - **Big / multi-FR** → `/slice` to slice it.
 - **Small** → no slices, build straight from `prd.md`. Say so in the summary so nobody looks for a missing slice board.
 - **Still open** → say which `OPEN-n` block the build, and that the PRD is deliberately unsliceable until they close.
-- **Agreed** (§7 set it `ready` and committed it) → the last act is one `AskUserQuestion`: **Build it now (Recommended)** / **Slice only** / **Stop here**. A tool question reaches the owner's phone; a prose offer does not.
-  - **Build it now** → invoke `/deliver NNN` with the Skill tool, in this session; it slices the PRD itself. Running it is the approval: it builds and proves each slice, polishes, and opens a pull request with CI green. It never merges.
+- **Agreed** (§7 set it `ready` and committed it) → the last act is one structured choice: **Build it now (Recommended)** / **Slice only** / **Stop here**. A structured question reaches the owner's phone where the harness supports it; a prose offer does not.
+  - **Build it now** → invoke `/deliver NNN` yourself, in this session; it slices the PRD itself. Running it is the approval: it builds and proves each slice, polishes, and opens a pull request with CI green. It never merges.
   - **Slice only** → invoke `/slice NNN`, attended.
   - **Stop here** → end with the recommendation above that fits.
 
-  The owner may still `/clear` and type `/deliver NNN` at any time.
+  The owner may still start a fresh session and type `/deliver NNN` at any time.
 
 And, whichever of those applies:
 
