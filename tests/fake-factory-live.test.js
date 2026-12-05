@@ -85,12 +85,16 @@ const caseFile = (name) =>
   JSON.parse(readFileSync(join(casesDir, name), "utf8"));
 const caseNames = readdirSync(casesDir).filter((f) => f.endsWith(".json"));
 
+/** A duration in text, such as "30m 02s" or "1h 35m": it moves with the clock. */
+const DURATION = /\b\d+[hms](?: \d+[ms])?\b/g;
+
 /** Equal after dropping what changes from one second to the next. */
 const steady = (o) =>
   JSON.parse(
-    JSON.stringify(o, (k, v) =>
-      ["at", "idleSeconds", "elapsedSeconds"].includes(k) ? undefined : v,
-    ),
+    JSON.stringify(o, (k, v) => {
+      if (["at", "idleSeconds", "elapsedSeconds"].includes(k)) return undefined;
+      return typeof v === "string" ? v.replace(DURATION, "<duration>") : v;
+    }),
   );
 
 before(() => {
